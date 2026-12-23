@@ -58,7 +58,7 @@ npm run test:e2e -- controlled
 ```
 
 `controlled`, `directus`, `django`, `eve` and `appboundry`, or all without a name. They press Chrome's real permission
-prompt, so they need Xvfb, openbox and xdotool on Linux. [docs/EVIDENCE.md](docs/EVIDENCE.md) says what each proves, what
+prompt, so they need Playwright with its Chromium, and Xvfb, openbox and xdotool on Linux. [docs/EVIDENCE.md](docs/EVIDENCE.md) says what each proves, what
 it needs, and what has not been shown.
 
 ## Read more
