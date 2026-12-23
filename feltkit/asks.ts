@@ -51,7 +51,12 @@ export const ask = app.mutation({
 
 export const list = app.query({
   access: "everywhere.read",
-  handler: async (ctx) => (await ctx.db.find(asks, { personId: who(ctx).id }, { orderBy: [{ field: "createdAt", direction: "desc" }], limit: 20 })).map(({ handle: _, shared: __, ...a }) => a),
+  handler: async (ctx) => {
+    const mine = await ctx.db.find(asks, { personId: who(ctx).id }, { orderBy: [{ field: "createdAt", direction: "desc" }], limit: 20 });
+    // What was really done for each question, from the runs: an answer is a model's words, and may claim something else.
+    const did = await ctx.db.find(runs, { personId: who(ctx).id } as any, { orderBy: [{ field: "createdAt", direction: "desc" }], limit: 200 });
+    return mine.map(({ handle: _, shared: __, ...a }) => { const of = did.filter((r) => r.askId === a.id); return { ...a, reads: of.filter((r) => r.effect === "read").length, changes: of.filter((r) => r.effect === "write").map((r) => r.status) }; });
+  },
 });
 
 /** Ends a question: EVE can do nothing more with it, whatever it was in the middle of. */

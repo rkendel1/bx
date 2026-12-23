@@ -57,5 +57,8 @@ export const list = app.query({
 
 export const history = app.query({
   access: "everywhere.read",
-  handler: async (ctx) => ctx.db.find(workflowRuns, { personId: who(ctx).id }, { orderBy: [{ field: "createdAt", direction: "desc" }], limit: 20 }),
+  handler: async (ctx) => {
+    const all = await ctx.db.find(workflowRuns, { personId: who(ctx).id }, { orderBy: [{ field: "createdAt", direction: "desc" }], limit: 20 }), ops = new Map((await ctx.db.find(operations, {})).map((o) => [o.id, o]));
+    return all.map((w) => ({ ...w, about: Object.fromEntries((w.definition as Definition).steps.flatMap((x) => { const o = x.kind === "operation" ? ops.get(x.operation) : undefined; return o ? [[x.id, { title: o.title, effect: o.effect }]] : []; })) }));
+  },
 });

@@ -4,8 +4,9 @@ import { feltkit, s } from "@feltdb/feltkit";
 export const app = feltkit({
   name: "{{name}}",
   description: "{{title}}: works across {{sources}}.",
-  // An account alone can do nothing. Whoever runs this application gives people a role.
-  roles: { viewer: ["work.read"], operator: ["work.read", "work.run"], approver: ["work.read", "work.run", "work.approve"], admin: ["*"] },
+  // An account alone can do nothing, because everyone here shares one credential per application. Whoever runs this gives people a role.
+  auth: { accounts: { roles: ["guest"] } },
+  roles: { guest: [], viewer: ["work.read"], operator: ["work.read", "work.run"], approver: ["work.read", "work.run", "work.approve"], admin: ["*"] },
   dev: { users: [{ id: "ada", name: "Ada Lovelace", roles: ["approver"] }] },
 });
 
@@ -13,6 +14,6 @@ export const app = feltkit({
 export const runs = app.collection("runs", {
   title: s.string(), definition: s.unknown(), input: s.unknown(), results: s.unknown(), step: s.number(),
   items: s.unknown(),
-  status: s.enum(["ready", "working", "awaiting_approval", "succeeded", "failed", "unknown", "stopped"]),
+  status: s.enum(["ready", "running", "awaiting_approval", "succeeded", "failed", "unknown", "stopped"]),
   error: s.optional(s.string()), startedBy: s.string(), approvedBy: s.optional(s.string()), leaseUntil: s.optional(s.number()), createdAt: s.number(), finishedAt: s.optional(s.number()),
 }, { indexes: [{ fields: ["createdAt"] }] });

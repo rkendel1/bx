@@ -12,6 +12,7 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chmod, chown, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { request } from "node:http";
+import { createRequire } from "node:module";
 import { createServer, type Server } from "node:https";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -20,6 +21,7 @@ import { generate } from "../../generator/cli.mjs";
 // @ts-expect-error A plain script.
 import { start } from "./targets/office.mjs";
 
+const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = resolve(import.meta.dirname, "../.."), REPO = process.env["APPBOUNDRY_REPO"] ?? "", FELTKIT = process.env["FELTKIT_REPO"] ?? "", SHOTS = process.env["EVIDENCE_DIR"] ?? `${ROOT}/tests/e2e/.out`;
 const blueprint = process.env["BLUEPRINT"] ?? `${SHOTS}/credit-limits.blueprint.json`, AGENT = join(REPO, "packages/appboundry-agent"), CLI = join(FELTKIT, "packages/sdk/dist/cli/entry.js");
 const skip = !REPO || !FELTKIT ? "APPBOUNDRY_REPO and FELTKIT_REPO are not set" : !existsSync(blueprint) ? "run the controlled test first: it makes the blueprint" : false;
@@ -70,18 +72,18 @@ after(async () => {
 
 test("the blueprint becomes a project of its own, and an artifact that declares exactly its two applications", { skip }, async () => {
   project = join(work, "app"); generate(JSON.parse(readFileSync(blueprint, "utf8")), project); await symlink(join(ROOT, "node_modules"), join(project, "node_modules"));
-  const built = await feltkit(["build", "--target", "appboundry", "--out", join(project, "out")]); assert.equal(built.code, 0, built.out);
+  const built = await feltkit(["build", "--target", "appboundry", "--accounts", "operator-sessions", "--out", join(project, "out")]); assert.equal(built.code, 0, built.out);
   const m = JSON.parse(readFileSync(join(project, "out", `${NAME}.app/manifest.json`), "utf8"));
   assert.deepEqual(m.network.destinations.map((d: any) => d.name).sort(), ["northwindcrm", "plainledger"]); assert.equal(m.permissions.network, "declared");
 });
 
 test("AppBoundry deploys it once its owner approves the artifact", { skip }, async () => {
   const issued = await portal.owned("/api/deploy-tokens", { method: "POST", body: { name: "everywhere-e2e", scope: { kind: "application", applicationId: NAME, owner: "platform" } } }); assert.equal(issued.status, 201, JSON.stringify(issued.body));
-  const env = { APPBOUNDRY_URL: portal.base, APPBOUNDRY_TOKEN: issued.body.token }, refused = await feltkit(["deploy", "--target", "appboundry", "--json"], env); assert.match(refused.out, /will not run this build until it is approved|ARTIFACT_NOT_APPROVED/);
+  const env = { APPBOUNDRY_URL: portal.base, APPBOUNDRY_TOKEN: issued.body.token }, refused = await feltkit(["deploy", "--target", "appboundry", "--accounts", "operator-sessions", "--json"], env); assert.match(refused.out, /will not run this build until it is approved|ARTIFACT_NOT_APPROVED/);
   const { sha } = await load("test/support.ts"), stored = sha(await readFile(join(project, `.feltkit/appboundry/${NAME}.app/manifest.json`)));
   const trusted = await portal.call(`/api/applications/${NAME}/artifacts/${stored}/trust`, { method: "POST", asOwner: true, body: { reason: "end-to-end test" } }); assert.ok(trusted.status < 300, JSON.stringify(trusted.body));
   let on = true; const agent = (async () => { while (on) { await reconciler.runOnce().catch(() => undefined); await new Promise((r) => setTimeout(r, 400)); } })();
-  const deployed = await feltkit(["deploy", "--target", "appboundry", "--json"], env); on = false; await agent; assert.equal(deployed.code, 0, deployed.out.slice(-1800));
+  const deployed = await feltkit(["deploy", "--target", "appboundry", "--accounts", "operator-sessions", "--json"], env); on = false; await agent; assert.equal(deployed.code, 0, deployed.out.slice(-1800));
   const r = JSON.parse(deployed.stdout.slice(deployed.stdout.indexOf("{"))); assert.equal(r.outcome, "running"); artifactId = r.artifactId; session = signIn("ada", "approver");
 });
 
@@ -103,6 +105,16 @@ test("granted, it finds the difference, waits for approval, corrects it and read
   const step = done.definition.steps.at(-1).id; assert.equal(done.results[step][0].verified, true); assert.ok(!JSON.stringify(done).includes(ledger.token));
   const again = await run((await api("action", "start", { workflow: "match-credit-limits", input: {} })).value); assert.equal(again.status, "succeeded"); assert.equal(ledger.state.log.length, 1, "nothing differs any more");
   mkdirSync(SHOTS, { recursive: true }); writeFileSync(`${SHOTS}/appboundry-run.json`, JSON.stringify({ artifactId, waiting, done }, null, 2));
+});
+
+test("a person does the same in the deployed application's own page, with the session its operator issued", { skip }, async () => {
+  ledger.rows.get("l3").limit = 5; const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 }); page.setDefaultTimeout(10_000); const errors: string[] = []; page.on("pageerror", (e: Error) => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${driver.procs.get(container())!.info.hostPort}/`); await page.getByText("I was given a session").click(); await page.getByLabel("Session").fill(session); await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Start" }).first().click(); await page.getByRole("button", { name: "Approve" }).waitFor(); assert.match(await page.getByRole("list", { name: "What will be sent" }).innerText(), /l3[\s\S]*limit: 5 → 800/); assert.equal(ledger.rows.get("l3").limit, 5); await page.screenshot({ path: `${SHOTS}/deployed-approve.png`, fullPage: true });
+    await page.getByRole("button", { name: "Approve" }).click(); await page.getByRole("list", { name: "Runs" }).getByRole("button").first().click(); await page.getByText("read back, and it shows this").first().waitFor(); assert.equal(ledger.rows.get("l3").limit, 800); await page.screenshot({ path: `${SHOTS}/deployed-done.png`, fullPage: true }); assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });
 
 test("a lost answer is unknown and not repeated; a changed API stops the run", { skip }, async () => {

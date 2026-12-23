@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(import.meta.url);
-const playwright = () => { for (const from of [ROOT, "/home/user", "/opt/node-tools"]) try { return createRequire(join(from, "x.js"))("playwright"); } catch { /* next */ } return require("playwright"); };
+const playwright = () => require("playwright");
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(what, f, ms = 15_000) { let last; for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { try { const v = await f(); if (v) return v; } catch (e) { last = e; } } throw new Error(`Timed out: ${what}${last ? ` (${last.message.split("\n")[0]})` : ""}`); }
 

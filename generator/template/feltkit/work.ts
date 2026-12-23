@@ -14,7 +14,7 @@ import { blueprint, type Operation } from "./blueprint.js";
 import { rules } from "./custom.js";
 import "./sources.js";
 
-interface Item { input: Record<string, unknown>; status: "waiting" | "sending" | "done" | "failed" | "unknown" | "refused" | "skipped"; output?: unknown; error?: string; verified?: boolean }
+interface Item { input: Record<string, unknown>; status: "waiting" | "sending" | "done" | "failed" | "unknown" | "refused" | "skipped"; output?: unknown; error?: string; verified?: boolean; /** The same fields as the record had them when approval was asked for. */ now?: Record<string, unknown> }
 const LEASE = 60_000, operations = new Map(blueprint.operations.map((o) => [o.id, o])), message = (e: unknown) => String((e as Error)?.message ?? e).slice(0, 400);
 /** This file's own internal functions, by name. */
 const own = (ctx: any, f: string, args: object): Promise<any> => ctx.runMutation({ name: `work:${f}` }, args);
@@ -32,11 +32,11 @@ export const claim = app.mutation({
   visibility: "internal", access: "work.run", args: { id: s.string() },
   handler: async (ctx, { id }) => {
     const r = (await ctx.db.get(runs, id)) ?? fail("NOT_FOUND", "No such run."), now = Date.now();
-    if (!(r.status === "ready" || (r.status === "working" && (r.leaseUntil ?? 0) < now))) return null;
+    if (!(r.status === "ready" || (r.status === "running" && (r.leaseUntil ?? 0) < now))) return null;
     const lost = (r.items as Item[]).some((i) => i.status === "sending");
     if (lost) { await ctx.db.patch(runs, id, { status: "unknown", items: (r.items as Item[]).map((i) => (i.status === "sending" ? { ...i, status: "unknown", error: "The application stopped before it had the answer." } : i.status === "waiting" ? { ...i, status: "skipped" } : i)), error: "It stopped while a change was being sent. Look in the application before starting again.", finishedAt: now }); return null; }
-    await ctx.db.patch(runs, id, { status: "working", leaseUntil: now + LEASE });
-    return { ...r, status: "working" };
+    await ctx.db.patch(runs, id, { status: "running", leaseUntil: now + LEASE });
+    return { ...r, status: "running" };
   },
 });
 
@@ -62,14 +62,19 @@ async function call(ctx: any, o: Operation, input: Record<string, unknown>): Pro
   return out ?? null;
 }
 
-/** Reads the changed record again, when a checked operation can. True: it shows what was sent. Null: nothing can tell. */
-async function confirmed(ctx: any, o: Operation, input: Record<string, unknown>): Promise<boolean | null> {
+/** The record a change is about, as it is now, when a checked operation can read it: only the fields the change sends. */
+async function current(ctx: any, o: Operation, input: Record<string, unknown>): Promise<Record<string, unknown> | null> {
   const get = blueprint.operations.find((x) => x.source === o.source && x.effect === "read" && x.path === o.path);
-  if (!get || o.method === "DELETE") return null;
+  if (!get || !o.pathParams.length || o.method === "DELETE") return null;
   try {
     const record = at(await call(ctx, get, Object.fromEntries(o.pathParams.map((p) => [p, input[p]]))), get.itemsAt) as Record<string, unknown> | null, sent = Object.keys(input).filter((k) => !o.pathParams.includes(k) && record && k in record);
-    return sent.length ? sent.every((k) => same(record![k], input[k])) : null;
+    return sent.length ? Object.fromEntries(sent.map((k) => [k, record![k] ?? null])) : null;
   } catch { return null; }
+}
+/** True: reading the record back shows what was sent. Null: nothing can tell. */
+async function confirmed(ctx: any, o: Operation, input: Record<string, unknown>): Promise<boolean | null> {
+  const now = await current(ctx, o, input);
+  return now && Object.keys(now).every((k) => same(now[k], input[k]));
 }
 
 async function proceed(ctx: any, id: string): Promise<string> {
@@ -90,7 +95,8 @@ async function proceed(ctx: any, id: string): Promise<string> {
       }
       if (!items.length) {
         items = inputsOf(step, scope).map((input) => { const no = rules.refuse(o.id, input) ?? (mismatches(input, o.input, { strict: true })[0] || null); return no ? { input, status: "refused", error: no } : { input, status: "waiting" }; });
-        if (!items.some((i) => i.status === "waiting")) { keep(items); items = []; continue; }
+        if (!items.some((i) => i.status === "waiting")) { keep(items.map((i) => ({ input: i.input, error: i.error }))); items = []; continue; }
+        for (const i of items.filter((x) => x.status === "waiting").slice(0, 50)) { const now = await current(ctx, o, i.input); if (now) i.now = now; }
         await set({ status: "awaiting_approval", results, step: n, items }); return id;
       }
       for (const item of items) {
@@ -106,7 +112,7 @@ async function proceed(ctx: any, id: string): Promise<string> {
         if (shown === false) { item.status = "unknown"; item.error = "It was accepted, but the record does not show it afterwards."; for (const x of items) if (x.status === "waiting") x.status = "skipped"; await set({ items }); return end("unknown", `${o.title}: ${item.error}`); }
         await set({ items });
       }
-      keep(items.map(({ input, output, verified }) => ({ input, output, verified: verified ?? null }))); items = [];
+      keep(items.map(({ input, output, verified, now, error }) => ({ input, output: output ?? null, verified: verified ?? null, was: now ?? null, ...(error ? { error } : {}) }))); items = [];
       await set({ results, step: n + 1, items: [] });
     }
     return end("succeeded");

@@ -19,7 +19,7 @@ export const capabilities = [
   {
     id: "everywhere.change.propose", version: 1, title: "Propose a change to an application", effect: "write", operation: "execute", classifications: [], timeoutMs: 15_000,
     concurrency: { revision: "none", reason: "It creates a proposal. A person approves the exact change before anything is sent to the application." },
-    description: "Proposes one write operation from the context. Nothing changes until the person approves it in the side panel; you cannot approve it. Tell the person what you proposed, and do not say it was done unless its run succeeded.",
+    description: "Proposes one write operation from the context. In input, put the record's id and only the fields that change: sending the others again could undo someone else's edit. Nothing changes until the person approves it in the side panel; you cannot approve it. Tell the person what you proposed, and do not say it was done unless its run succeeded.",
     input: object({ ask, operation: { type: "string" }, input, reason: { type: "string", maxLength: 500, description: "Why, for the person who decides." } }, ["ask", "operation", "input", "reason"]), output: { type: "object" },
   },
   {

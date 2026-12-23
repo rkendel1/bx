@@ -58,6 +58,14 @@ function Allow({ site }: { site: Site | null }) {
   );
 }
 
+/** From the workspace's own records, beside the model's words. */
+const did = ({ reads, changes }: { reads: number; changes: string[] }) => {
+  const read = reads ? `It read ${reads === 1 ? "once" : `${reads} times`}.` : "It read no records.";
+  if (!changes.length) return `${read} It proposed no change.`;
+  const done = changes.filter((x) => x === "succeeded").length, open = changes.filter((x) => x === "awaiting_approval").length;
+  return `${read} It proposed ${changes.length} change${changes.length === 1 ? "" : "s"}: ${done} done${open ? `, ${open} waiting for you` : ""}.`;
+};
+
 function Ask({ app, page, site, canOperate }: { app: any; page: Collected | null; site: Site | null; canOperate: boolean }) {
   const [text, setText] = useState(""), [share, setShare] = useState(true), a = useAct();
   const send = useMutation(api.asks.ask), close = useMutation(api.asks.close), asks = useQuery(api.asks.list) ?? [], connection = useQuery(api.asks.connection);
@@ -76,7 +84,8 @@ function Ask({ app, page, site, canOperate }: { app: any; page: Collected | null
         <div key={q.id} className="stack tight">
           <p className="said">{q.text}</p>
           {q.activity.length > 0 && <details open={q.status === "working"}><summary className="small">{q.activity.length} step{q.activity.length === 1 ? "" : "s"}</summary><ul className="small muted">{q.activity.map((x, i) => <li key={i}>{x.text}</li>)}</ul></details>}
-          {q.answer ? <p className="answer" role={q.status === "failed" ? "alert" : undefined}>{q.answer}</p> : <div className="row"><Loading what="Org EVE’s answer" /><Button label="Stop" size="sm" variant="ghost" onClick={() => void a.act(() => close({ id: q.id }))} /></div>}
+          {q.answer ? <p className="answer" role={q.status === "failed" ? "alert" : undefined}>{q.answer.split(/\*\*(.+?)\*\*/).map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x))}</p> : <div className="row"><Loading what="Org EVE’s answer" /><Button label="Stop" size="sm" variant="ghost" onClick={() => void a.act(() => close({ id: q.id }))} /></div>}
+          {q.answer && <p className="small muted">{did(q)}</p>}
         </div>
       ))}
       <form className="stack tight" onSubmit={(e) => { e.preventDefault(); void submit(); }}>

@@ -68,3 +68,8 @@ export function useInput(shape: Shape) {
 }
 
 export const when = (t: number) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t).toLocaleDateString(); };
+
+/** What a comparison of two lists found: the numbers, then only what differs. */
+export const Compared = ({ found: v, by }: { found: any; by: string }) => <>
+  <p className="small">{v.matched} agree, {v.differences.length} differ, {v.onlyLeft.length} only on the first side, {v.onlyRight.length} only on the second{v.ambiguous.length ? `, ${v.ambiguous.length} not compared because more than one record has that identifier` : ""}.</p>
+  {v.differences.length > 0 && <Result label="Differences" value={v.differences.map((d: any) => ({ [by]: d.key, ...Object.fromEntries(d.fields.flatMap((f: any) => [[`${f.left} (first)`, f.leftValue], [`${f.right} (second)`, f.rightValue]])) }))} />}</>;

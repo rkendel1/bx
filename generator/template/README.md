@@ -29,7 +29,16 @@ credential by reference. Until then a run says which grant is missing, and nothi
 
 ## People
 
-Nobody has access until given a role: `viewer` reads, `operator` starts runs, `approver` also approves changes.
+Everyone here acts through the same credentials, so an account alone can do nothing. A role does: `viewer` reads,
+`operator` starts runs, `approver` also approves changes, `admin` everything. Whoever runs the application issues a session
+with a role, and the person pastes it on the sign-in screen. On a FeltKit server:
+
+```bash
+npx feltkit session create --env production --type user --id olga --role operator
+```
+
+On AppBoundry: `appboundry admin users add olga --role operator`, then `appboundry admin sessions issue --user olga`. Where
+the portal offers AuthBoundry sign-in, people use that, with the role they were given there.
 
 ## Change it
 

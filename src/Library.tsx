@@ -3,7 +3,7 @@ import { useFeltKit, useMutation, useQuery } from "@feltdb/feltkit/react";
 import { Alert, Button, Checkbox, ConfirmAction, EmptyState, TextField } from "@stack-ui/react";
 import { api } from "../feltkit/_generated/api";
 import { WorkflowForm } from "./WorkflowForm";
-import { Act, Problem, Result, RunStatus, useAct, when } from "./ui";
+import { Act, Compared, Problem, Result, RunStatus, useAct, when } from "./ui";
 
 export function Library({ canOperate, canPublish, open }: { canOperate: boolean; canPublish: boolean; open: (id: string) => void }) {
   const apps = useQuery(api.catalog.list), forget = useMutation(api.catalog.forget), [gone, setGone] = useState<{ id: string; name: string } | null>(null), [typed, type] = useState(""), a = useAct();
@@ -40,8 +40,9 @@ function WorkflowRun({ run: h }: { run: any }) {
   const [open, setOpen] = useState(false);
   return <li className="pick"><button aria-expanded={open} onClick={() => setOpen(!open)}><span className="row between"><span className="grow">{h.workflowName} <span className="muted small">step {Math.min(h.step + 1, h.definition.steps.length)} of {h.definition.steps.length}</span></span><RunStatus of={h.status} /><span className="muted small">{when(h.createdAt)}</span></span></button>
     {open && <div className="stack" style={{ padding: "0 var(--stack-space-3) var(--stack-space-3)" }}>{h.error && <Alert tone="attention">{h.error}</Alert>}
-      {h.definition.steps.filter((s: any) => s.id in h.results).map((s: any) => { const v = h.results[s.id]; return <div key={s.id} className="stack tight"><h3>{s.id}</h3>{s.kind === "match" ? <><p className="small">{v.matched} agree, {v.differences.length} differ, {v.onlyLeft.length} only on the first side, {v.onlyRight.length} only on the second{v.ambiguous.length ? `, ${v.ambiguous.length} not compared because more than one record has that identifier` : ""}.</p>
-        {v.differences.length > 0 && <Result label="Differences" value={v.differences.map((d: any) => ({ id: d.key, ...Object.fromEntries(d.fields.flatMap((f: any) => [[`${f.left} (first)`, f.leftValue], [`${f.right} (second)`, f.rightValue]])) }))} />}</> : <Result label={s.id} value={v} />}</div>; })}</div>}
+      {/* The outcome first: what was changed, then what was compared, then what was read. */}
+      {h.definition.steps.filter((s: any) => s.id in h.results).reverse().map((s: any) => { const v = h.results[s.id], o = h.about[s.id]; return <div key={s.id} className="stack tight"><h3>{o ? `${o.effect === "write" ? "Changed: " : ""}${o.title}` : "Compared"}</h3>
+        {s.kind === "match" ? <Compared found={v} by={s.on[0]} /> : Array.isArray(v) && !v.length ? <p className="small muted">Nothing.</p> : <Result label={s.id} value={v} />}</div>; })}</div>}
   </li>;
 }
 
