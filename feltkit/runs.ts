@@ -10,7 +10,7 @@ import { fail, s } from "@feltdb/feltkit";
 import { redact } from "../shared/discovery/redact.js";
 import { mergeShape, mismatches, shapeOf } from "../shared/discovery/shape.js";
 import type { Mechanism, Shape } from "../shared/discovery/types.js";
-import { app, applications, operations, runs, workflowRuns } from "./app.js";
+import { app, applications, asks, operations, runs, workflowRuns } from "./app.js";
 import { checkInput, demote, record, who } from "./_lib.js";
 import { advance } from "./_workflows.js";
 
@@ -172,6 +172,7 @@ async function tidy(ctx: any): Promise<void> {
   }
   // Emptied, not unset: a field cannot be removed from a stored record.
   for (const r of await ctx.db.find(runs, { personId: who(ctx).id } as any)) if (r.output && r.finishedAt && now - r.finishedAt > KEEP) await ctx.db.patch(runs, r.id, { output: "" });
+  for (const q of await ctx.db.find(asks, { personId: who(ctx).id } as any)) if (q.expiresAt < now && Object.keys(q.shared as object).length) await ctx.db.patch(asks, q.id, { shared: {} });
   for (const w of await ctx.db.find(workflowRuns, { personId: who(ctx).id } as any)) if (w.finishedAt && now - w.finishedAt > KEEP && Object.keys(w.results as object).length) await ctx.db.patch(workflowRuns, w.id, { results: {} });
 }
 export const sweep = app.mutation({ access: "everywhere.operate", handler: async (ctx) => { await tidy(ctx); return null; } });

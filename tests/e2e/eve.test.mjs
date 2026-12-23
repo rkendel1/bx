@@ -40,7 +40,8 @@ before(async () => {
   [i, crm, eve] = await Promise.all([instance({ port: 3704 }), start("crm"), orgEve()]);
   b = await browser({ display: 95, extension: extension(i.url) }); page = await signInToOffice(b.context, crm);
   panel = await b.panel(); await join_(panel, "Ada", "Acme"); r = await records(b, i.url); p = drive({ b, panel, r }); await p.allow(crm.url);
-  // The administrator's half, then the operator's: one credential, by configuration.
+  // The workspace's owner admits Org EVE; its administrator issues the connection; the operator configures that one credential.
+  await p.tab("Trust"); await panel.getByRole("button", { name: "Let Org EVE answer here" }).click(); await panel.getByText(/for workspace tnt_/).waitFor();
   const given = await eve.do("connect", { url: i.url, manifestUrl: `${i.url}/eve/manifest.json` });
   await i.restart({ FELTKIT_CREDENTIAL_ORG_EVE: JSON.stringify({ ...given, workspace: await workspace() }) });
   console.log(`# ${JSON.stringify(await eve.do("open"))}`);

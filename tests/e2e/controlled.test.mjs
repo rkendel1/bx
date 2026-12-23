@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { browser, extension, instance, join_, records, ROOT, signInToOffice, sleep, until } from "./lib.mjs";
 import { start } from "./targets/office.mjs";
@@ -34,7 +34,7 @@ async function checkAndPublish(t, title, name, fields = {}) {
 before(async () => {
   mkdirSync(SHOTS, { recursive: true });
   // What is tested is what is built now.
-  execFileSync("npx", ["feltkit", "build"], { cwd: ROOT, stdio: "pipe" });
+  if (!process.env.NO_BUILD) execFileSync("npx", ["feltkit", "build"], { cwd: ROOT, stdio: "pipe" });
   [i, crm, ledger] = await Promise.all([instance({ port: 3701 }), start("crm"), start("ledger")]);
   b = await browser({ display: 91, extension: extension(i.url) });
   page = await signInToOffice(b.context, crm); panel = await b.panel();
@@ -127,6 +127,14 @@ test("a second application, and a workflow across both", async () => {
   assert.deepEqual(ledger.state.log.map((l) => [l.path, l.body]), [["/api/accounts/l2", { limit: 1200 }]]);
   assert.equal(w.results.step3.matched, 2); assert.equal(w.results.step3.onlyLeft.length, 1); assert.equal(w.results.step3.onlyRight.length, 1);
   await panel.getByLabel("Workflow runs").getByRole("button").first().click(); await shot("workflow-result");
+});
+
+test("checked operations and a workflow become a downloadable blueprint", async () => {
+  await panel.getByRole("button", { name: "New app" }).click(); await panel.getByLabel(field("Its name")).fill("Credit limits");
+  await panel.getByRole("checkbox", { name: /Match credit limits/ }).check(); await panel.getByRole("checkbox", { name: /Get account/ }).check(); await panel.getByRole("checkbox", { name: /Get customer/ }).check();
+  await panel.getByRole("button", { name: "Create", exact: true }).click();
+  const [file] = await Promise.all([panel.waitForEvent("download"), panel.getByRole("button", { name: "Download" }).first().click()]); await file.saveAs(`${SHOTS}/credit-limits.blueprint.json`); await shot("library");
+  const b = JSON.parse(readFileSync(`${SHOTS}/credit-limits.blueprint.json`, "utf8")); assert.equal(b.format, "everywhere-blueprint/1"); assert.equal(b.operations.length, 5); assert.ok(!/Acme|Elm House|tnt_|acct_/.test(JSON.stringify(b)));
 });
 
 test("the application changes: what no longer holds is withdrawn, the rest stays", async () => {

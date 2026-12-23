@@ -1,0 +1,40 @@
+/* Layout only. Every color, size and component comes from Stack UI's tokens and core. */
+:root {
+  --fk-accent: var(--stack-color-action-primary-bg); --fk-accent-ink: var(--stack-color-action-primary-fg);
+  --fk-surface: var(--stack-color-bg-surface); --fk-text: var(--stack-color-text-default); --fk-muted: var(--stack-color-text-muted);
+  --fk-border: var(--stack-color-border-default); --fk-font: var(--stack-font-family-sans); --fk-radius: var(--stack-radius-md);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--stack-color-bg-canvas); color: var(--stack-color-text-default); font: var(--stack-text-sm-size)/var(--stack-text-sm-line) var(--stack-font-family-sans); }
+.page { max-width: 760px; margin: 0 auto; padding: var(--stack-space-3) var(--stack-space-4) var(--stack-space-8); display: grid; gap: var(--stack-space-3); }
+.inset { padding: 0 var(--stack-space-3) var(--stack-space-3); }
+.page > *, .stack > * { min-width: 0; }
+.signin { max-width: 420px; margin: 0 auto; padding: var(--stack-space-8) var(--stack-space-4); display: grid; gap: var(--stack-space-4); }
+.stack { display: grid; gap: var(--stack-space-3); align-content: start; }
+.tight { gap: var(--stack-space-1); }
+.row { display: flex; gap: var(--stack-space-2); align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 12rem; min-width: 0; }
+.muted { color: var(--stack-color-text-muted); }
+.small { font-size: var(--stack-text-xs-size); line-height: var(--stack-text-xs-line); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: var(--stack-text-lg-size); line-height: var(--stack-text-lg-line); }
+h2 { font-size: var(--stack-text-md-size); line-height: var(--stack-text-md-line); }
+h3 { font-size: var(--stack-text-sm-size); line-height: var(--stack-text-sm-line); }
+section + section { padding-top: var(--stack-space-3); border-top: 1px solid var(--stack-color-border-subtle); }
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--stack-color-border-default); border-radius: var(--stack-radius-md); background: var(--stack-color-bg-surface); overflow: hidden; }
+.list > li { padding: var(--stack-space-2) var(--stack-space-3); }
+.list > li + li { border-top: 1px solid var(--stack-color-border-subtle); }
+.list > li.pick { padding: 0; }
+.pick > button { all: unset; box-sizing: border-box; width: 100%; padding: var(--stack-space-2) var(--stack-space-3); cursor: pointer; }
+.pick > button:hover { background: var(--stack-color-bg-hover); }
+.pick > button:focus-visible { outline: 2px solid var(--stack-focus-ring-color); outline-offset: -2px; }
+.said { background: var(--stack-color-bg-sunken); border-radius: var(--stack-radius-md); padding: var(--stack-space-2) var(--stack-space-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+details > summary { cursor: pointer; color: var(--stack-color-text-muted); }
+pre { margin: var(--stack-space-2) 0 0; padding: var(--stack-space-2); background: var(--stack-color-bg-code); border-radius: var(--stack-radius-sm); font: var(--stack-text-xs-size)/var(--stack-text-xs-line) var(--stack-font-family-mono); overflow-x: auto; }
+/* One line of tabs: its underline must not make it scroll. */
+.page .stack-tabs { overflow-y: hidden; }
+/* A long note must not stretch its row: the whole text is in its tooltip. */
+.cell { display: block; max-width: 16rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -166,13 +166,14 @@ export const asks = app.collection("asks", {
   applicationId: s.optional(s.string()),
   shared: json,
   person: by,
+  personId: s.string(),
   status: s.enum(["waiting", "working", "answered", "failed"]),
   session: s.optional(s.string()),
   answer: s.optional(s.string({ maxLength: 20000 })),
   activity: s.array(s.object({ at: s.number(), text: s.string() })),
   createdAt: s.number(),
   expiresAt: s.number(),
-}, { tenant: true, unique: [["handle"]], indexes: [{ fields: ["createdAt"] }] });
+}, { tenant: true, unique: [["handle"]], indexes: [{ fields: ["createdAt"] }, { fields: ["personId"] }] });
 
 /** Org EVE's last check-in for this workspace: which organization answered, and until when its credential lasts. */
 export const eveConnections = app.collection("eveConnections", {

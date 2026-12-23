@@ -38,7 +38,7 @@ export const capabilities = [
 export type CapabilityId = (typeof capabilities)[number]["id"];
 
 export const manifest = (publicUrl: string, version: string) => ({
-  contract: CONTRACT, application: { id: "everywhere", name: "FeltKit Everywhere", version }, endpoint: `${publicUrl}/eve/invoke`, capabilities,
+  contract: CONTRACT, application: { id: "everywhere", name: "FeltKit Everywhere", version }, endpoint: `${publicUrl}/eve/invoke`, auth: { scheme: "eve-verify/1" }, capabilities,
 });
 
 /** What EVE is told. The person's words, the handle, and how to work; never text from a page. */

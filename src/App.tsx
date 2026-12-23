@@ -98,7 +98,7 @@ function Workspace({ can }: { can: (p: string) => boolean }) {
       <TabPanel id="view" active={tab}>
         {tab === "app" && <ThisApp site={site} page={chosen ? null : page} app={app} runs={runs ?? []} canOperate={can("everywhere.operate")} go={setTab} />}
         {tab === "can" && <Capabilities app={app} runs={runs ?? []} canOperate={can("everywhere.operate")} canPublish={can("everywhere.publish")} />}
-        {tab === "trust" && <Trust canPublish={can("everywhere.publish")} />}
+        {tab === "trust" && <Trust canPublish={can("everywhere.publish")} canManage={can("tenant.members.manage")} />}
         {tab === "library" && <Library canOperate={can("everywhere.operate")} canPublish={can("everywhere.publish")} open={(x) => { choose(x === hereId ? null : x); setTab("can"); }} />}
       </TabPanel>
     </main>
