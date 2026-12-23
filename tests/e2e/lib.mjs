@@ -39,7 +39,7 @@ export async function browser({ extension, display, profile = mkdtempSync(join(t
   const D = `:${display}`, env = { ...process.env, DISPLAY: D }, x = spawn("Xvfb", [D, "-screen", "0", "1500x1000x24", "-nolisten", "tcp"], { stdio: "ignore" });
   await sleep(600);
   const wm = spawn("openbox", [], { stdio: "ignore", env });
-  const context = await playwright().chromium.launchPersistentContext(profile, { channel: "chromium", headless: false, env, viewport: null, args: ["--window-size=1100,900", `--force-device-scale-factor=${scale}`, `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "--no-proxy-server"] });
+  const context = await playwright().chromium.launchPersistentContext(profile, { channel: "chromium", headless: false, env, viewport: null, args: ["--window-size=1480,950", `--force-device-scale-factor=${scale}`, `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "--no-proxy-server"] });
   context.setDefaultTimeout(8000);
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker"), id = new URL(worker.url()).host, errors = [];
   context.on("weberror", (e) => errors.push(String(e.error())));

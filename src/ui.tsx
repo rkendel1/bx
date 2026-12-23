@@ -39,7 +39,7 @@ export function Result({ value, label }: { value: unknown; label: string }) {
   const rows = (Array.isArray(value) ? value : wrapped) as Array<Record<string, unknown>> | undefined;
   if (rows?.length && typeof rows[0] === "object") {
     const columns = [...new Set(rows.slice(0, 20).flatMap((r) => Object.keys(r ?? {})))].filter((c) => rows.some((r) => r?.[c] !== null && typeof r?.[c] !== "object")).slice(0, 7);
-    return <div className="stack tight"><div className="scroll"><DataTable label={label} columns={columns.map((c) => ({ id: c, header: c }))} rows={(all ? rows : rows.slice(0, 8)).map((r, i) => ({ key: String(r["id"] ?? i), cells: Object.fromEntries(columns.map((c) => [c, short(r[c])])) }))} /></div>
+    return <div className="stack tight"><div className="scroll"><DataTable label={label} columns={columns.map((c) => ({ id: c, header: c }))} rows={(all ? rows : rows.slice(0, 8)).map((r, i) => ({ key: String(r["id"] ?? i), cells: Object.fromEntries(columns.map((c) => [c, <span className="cell" title={short(r[c])}>{short(r[c])}</span>])) }))} /></div>
       {rows.length > 8 && !all && <div><Button label={`Show all ${rows.length}`} variant="ghost" size="sm" onClick={() => setAll(true)} /></div>}</div>;
   }
   if (Array.isArray(value)) return <p className="muted">{value.length ? short(value) : "No records."}</p>;

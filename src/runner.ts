@@ -61,7 +61,10 @@ async function http(b: Bridge, tab: number, job: Job, m: Http): Promise<Outcome>
   if (how === "gone") return { ...done, evidence, verified: back.outcome === "failed" ? back.evidence.some((e) => /answered (404|410)/.test(e)) : Array.isArray(at(back.output, mechanism.itemsAt)) && !find() };
   const record = back.outcome === "succeeded" ? (find() as Record<string, unknown> | undefined) : undefined, compared = fields.filter((f) => job.input[f] !== undefined && record && f in record);
   const wrong = compared.filter((f) => typeof job.input[f] === "object" ? JSON.stringify(job.input[f]) !== JSON.stringify(record![f]) : !same(job.input[f], record![f]));
-  return { ...done, evidence: [...evidence, ...(compared.length ? [wrong.length ? `The record does not show ${wrong.join(", ")} as sent.` : `The record shows ${compared.join(", ")} as sent.`] : [])], verified: compared.length > 0 && !wrong.length };
+  // Some applications answer "done" to a change they did not make. What the record shows is what counts.
+  const missing = back.outcome === "succeeded" ? !record : back.evidence.some((x) => /answered (403|404|410)/.test(x));
+  if (missing || wrong.length) return { ...done, outcome: "unknown", evidence, verified: false, error: missing ? "The application accepted it, but the record cannot be found afterwards." : `The application accepted it, but afterwards the record does not show ${wrong.join(", ")} as sent.` };
+  return { ...done, evidence: [...evidence, ...(compared.length ? [`The record shows ${compared.join(", ")} as sent.`] : [])], verified: compared.length > 0 };
 }
 
 async function form(b: Bridge, tab: number, job: Job, m: Extract<Mechanism, { kind: "form" }>): Promise<Outcome> {
@@ -84,8 +87,9 @@ async function form(b: Bridge, tab: number, job: Job, m: Extract<Mechanism, { ki
     await b.tabs.update(tab, { url: job.origin + fillPath(m.path, job.input) });
     await new Promise((r) => setTimeout(r, 400));
     const now = await b.ready(tab).then(() => b.ask<{ values: Record<string, unknown> | null }>(tab, { type: "everywhere.form.read", ...at, fields: Object.keys(values) })).catch(() => null);
-    const wrong = now?.values ? Object.keys(values).filter((f) => !same(now.values![f], values[f])) : null;
-    if (wrong) { verified = !wrong.length; evidence.push(wrong.length ? `Opened again, the form does not show ${wrong.join(", ")} as sent.` : "Opened again, the form shows what was sent."); }
+    const wrong: string[] | null = now?.values ? Object.keys(values).filter((f) => !same(now.values![f], values[f])) : null;
+    if (wrong?.length) return { outcome: "unknown", output, evidence, verified: false, error: `The application took the form, but opened again it does not show ${wrong.join(", ")} as sent.` };
+    if (wrong) { verified = true; evidence.push("Opened again, the form shows what was sent."); }
   } else if (!landed.formStillThere) {
     const page = await b.read(tab).catch(() => null), first = Object.values(values).find((v) => typeof v === "string" && v.length >= 3) as string | undefined;
     // Its own message is not enough: the new record must be in what the application lists.

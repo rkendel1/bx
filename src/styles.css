@@ -35,3 +35,5 @@ details > summary { cursor: pointer; color: var(--stack-color-text-muted); }
 pre { margin: var(--stack-space-2) 0 0; padding: var(--stack-space-2); background: var(--stack-color-bg-code); border-radius: var(--stack-radius-sm); font: var(--stack-text-xs-size)/var(--stack-text-xs-line) var(--stack-font-family-mono); overflow-x: auto; }
 /* One line of tabs: its underline must not make it scroll. */
 .page .stack-tabs { overflow-y: hidden; }
+/* A long note must not stretch its row: the whole text is in its tooltip. */
+.cell { display: block; max-width: 16rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

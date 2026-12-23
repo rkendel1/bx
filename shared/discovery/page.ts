@@ -8,6 +8,6 @@ export const TITLE_PARTS = /\s[|·–—-]\s/;
  */
 export function structural(page: PageSnapshot): PageSnapshot {
   if (!page.path.includes("{")) return page;
-  const app = page.title.split(TITLE_PARTS).slice(1).at(-1) ?? "", drop = (t: string) => (t === page.heading || t === page.title ? "" : t);
-  return { ...page, title: app, heading: "", forms: page.forms.map((f) => ({ ...f, title: drop(f.title) })), tables: page.tables.map((t) => ({ ...t, title: drop(t.title) })) };
+  const app = page.title.split(TITLE_PARTS).slice(1).at(-1) ?? "", names = `${page.heading} ${page.title}`, drop = (t: string) => (names.includes(t) ? "" : t);
+  return { ...page, title: app, heading: "", forms: page.forms.map((f) => ({ ...f, title: drop(f.title) })), controls: page.controls.filter((c) => c.name.length > 1 && !(page.heading && c.name.includes(page.heading))), tables: page.tables.map((t) => ({ ...t, title: drop(t.title) })) };
 }

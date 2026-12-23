@@ -1,6 +1,7 @@
 /** What the workspace knows, and the one decision that makes an operation usable: a person publishing it. */
 import { fail, s } from "@feltdb/feltkit";
 import { app, applications, entities, evidence, operations, pages, runs } from "./app.js";
+import { entityNameOf } from "../shared/discovery/infer.js";
 import { record, who } from "./_lib.js";
 
 export const list = app.query({
@@ -24,7 +25,10 @@ export const application = app.query({
     const a = await ctx.db.get(applications, id);
     if (!a) return null;
     const [ps, es, ops, ev] = [await ctx.db.find(pages, { applicationId: id }), await ctx.db.find(entities, { applicationId: id }), await ctx.db.find(operations, { applicationId: id }), await ctx.db.find(evidence, { applicationId: id }, { orderBy: [{ field: "at", direction: "desc" }], limit: 60 })];
-    return { ...a, pages: ps, entities: es.sort((x, y) => (x.name < y.name ? -1 : 1)), operations: ops.sort((x, y) => (x.name < y.name ? -1 : 1)), evidence: ev };
+    // Applications make many requests of their own (settings, tracking). What a person works with is what their pages are about.
+    const about = new Set([...ps.map((p) => entityNameOf(p.path)), ...ops.filter((o) => (o.mechanism as { kind: string }).kind !== "http").map((o) => o.entity)]);
+    const background = (o: { entity?: string; stage: string }) => o.stage === "CANDIDATE" && ops.some((x) => about.has(x.entity)) && !about.has(o.entity);
+    return { ...a, pages: ps, entities: es.sort((x, y) => (x.name < y.name ? -1 : 1)), operations: ops.sort((x, y) => (x.name < y.name ? -1 : 1)).map((o) => ({ ...o, background: background(o) })), evidence: ev };
   },
 });
 

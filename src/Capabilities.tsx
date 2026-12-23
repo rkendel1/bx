@@ -11,12 +11,13 @@ export function Capabilities({ app, runs, canOperate, canPublish }: { app: any; 
   if (!app) return <EmptyState title="No application yet" body="Open one beside this panel, or choose one in the Library." />;
   if (id && app.operations.some((o: any) => o.id === id)) return <Operation key={id} id={id} runs={runs.filter((r) => r.operationId === id && r.status !== "awaiting_approval").slice(0, 5)} canOperate={canOperate} canPublish={canPublish} back={() => open(null)} />;
   const order = ["AVAILABLE", "VALIDATED", "CANDIDATE", "DEPRECATED"], ops = [...app.operations].sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage) || (a.title < b.title ? -1 : 1));
+  const item = (o: any) => <li key={o.id} className="pick"><button onClick={() => open(o.id)}><span className="row between"><span className="grow">{o.title}<span className="muted small"> · {o.effect === "write" ? "changes data" : "reads"}</span></span><Stage of={o.stage} /></span></button></li>;
+  const main = ops.filter((o) => !o.background), quiet = ops.filter((o) => o.background), names = new Set(quiet.map((o) => o.entity)), things = app.entities.filter((e: any) => !names.has(e.name));
   return (
     <div className="stack">
-      {ops.length ? <ul className="list" aria-label="Operations">{ops.map((o) => (
-        <li key={o.id} className="pick"><button onClick={() => open(o.id)}><span className="row between"><span className="grow">{o.title}<span className="muted small"> · {o.effect === "write" ? "changes data" : "reads"}</span></span><Stage of={o.stage} /></span></button></li>
-      ))}</ul> : <EmptyState title="Nothing seen yet" body="Use the application with this panel open. What it does appears here." />}
-      {app.entities.length > 0 && <section className="stack"><h2>What it works with</h2><ul className="list">{app.entities.map((e: any) => (
+      {ops.length ? <><ul className="list" aria-label="Operations">{main.map(item)}</ul>
+        {quiet.length > 0 && <details><summary className="small">{quiet.length} requests the application makes for itself</summary><ul className="list" aria-label="Background requests">{quiet.map(item)}</ul></details>}</> : <EmptyState title="Nothing seen yet" body="Use the application with this panel open. What it does appears here." />}
+      {things.length > 0 && <section className="stack"><h2>What it works with</h2><ul className="list">{things.map((e: any) => (
         <li key={e.id}><details><summary><strong style={{ color: "var(--stack-color-text-default)" }}>{e.name.replace(/-/g, " ")}</strong> <span className="small">{Object.keys(e.fields).length} fields{e.relationships.length ? `, linked to ${e.relationships.map((r: any) => r.entity).join(", ")}` : ""}</span></summary>
           <MetadataList items={Object.entries(e.fields as Record<string, Shape>).map(([k, v]) => ({ label: k, value: v.sensitive ? "sensitive: never read" : `${v.format ?? v.type}${k === e.identifier ? ", identifies the record" : ""}`, mono: true }))} /></details></li>
       ))}</ul></section>}

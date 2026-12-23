@@ -89,7 +89,7 @@ export function operationFromTable(page: PageSnapshot, table: TableShape, params
   const row: Record<string, Shape> = Object.fromEntries(columns.map((c) => [c, { type: "string" } as Shape]));
   if (table.rowPath) row["id"] = { type: "string" };
   return {
-    key: `TABLE ${page.path}#${table.key}`, name: `${entity}.rows`, title: `Read the ${label(table.title || page.heading || entity)} table`, effect: "read", entity,
+    key: `TABLE ${page.path}#${table.key}`, name: `${entity}.rows`, title: `Read the ${label(collectionOf(table.rowPath ?? page.path) ?? (table.title || page.heading || entity))} table`, effect: "read", entity,
     mechanism: { kind: "table", path: page.path, pathParams: params, table: table.key, columns, query },
     input: { type: "object", properties: { ...Object.fromEntries(params.map((p) => [p, { type: "string" } as Shape])), ...Object.fromEntries(query.map((q) => [q, { type: "string" } as Shape])) }, required: params },
     output: { type: "array", items: { type: "object", properties: row, required: columns } },

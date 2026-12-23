@@ -33,7 +33,7 @@ function start() {
     if (!e.isTrusted) return;
     const el = ((e as SubmitEvent).submitter ?? (e.target as Element | null))?.closest?.("a,button,input,select,textarea,form,[role=button],[role=tab],[role=menuitem],[role=row],tr");
     if (!el || isSensitiveName(el.getAttribute("name") ?? "") || (el as HTMLInputElement).type === "password") return;
-    last = { action, control: accessibleName(el).slice(0, 80) || el.tagName.toLowerCase(), at: Date.now() };
+    last = { action, control: controlName(el), at: Date.now() };
   };
   document.addEventListener("click", note("click"), { capture: true, passive: true });
   document.addEventListener("submit", note("submit"), { capture: true, passive: true });
@@ -101,6 +101,14 @@ function start() {
       case "everywhere.form.outcome": return outcomeOf(document, m.form);
     }
   }
+}
+
+/** What a control is called. In a list of records, or on a link to one, that is the record's name: data, so left out. */
+function controlName(el: Element): string {
+  if (el.closest("tr,[role=row],[role=option],[role=listitem]")) return "a row of a list";
+  const link = el.closest("a[href]")?.getAttribute("href");
+  if (link && templateOf(new URL(link, location.href).pathname, known).values.length) return "a link to a record";
+  return accessibleName(el).slice(0, 80) || el.tagName.toLowerCase();
 }
 
 /** The identifiers in an answer, tied to the collection it was asked of. */

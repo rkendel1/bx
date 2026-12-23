@@ -37,13 +37,15 @@ const pathOf = (href: string, doc: Document): string | null => {
 };
 
 function fieldOf(el: Field): FieldShape | null {
-  if (!el.name || el.disabled) return null;
+  if (!el.name || el.disabled || el.type === "hidden") return null; // Hidden fields are the form's own business: not even their names are kept.
   const type = el instanceof HTMLSelectElement ? (el.multiple ? "multi" : "choice") : el instanceof HTMLTextAreaElement ? "longtext"
     : ({ checkbox: "boolean", radio: "choice", number: "number", range: "number", date: "date", "datetime-local": "date", email: "email", url: "url", file: "file", hidden: "hidden", password: "password" } as Record<string, string>)[el.type] ?? "text";
   if (el instanceof HTMLInputElement && /^(submit|button|reset|image)$/.test(el.type)) return null;
   const label = accessibleName(el), sensitive = type === "password" || isSensitiveName(el.name) || /^(current|new)-password|one-time-code|cc-/.test(el.autocomplete);
   const options = el instanceof HTMLSelectElement && !sensitive ? [...el.options].filter((o) => o.value !== "").slice(0, 50).map((o) => clip(o.text, 80)) : undefined;
-  return { name: clip(el.name, 80), label, type, required: el.required || el.getAttribute("aria-required") === "true", ...(options?.length ? { options } : {}), ...(sensitive ? { sensitive: true } : {}) };
+  // A field the form already fills in need not be given.
+  const filled = el instanceof HTMLSelectElement ? [...el.options].some((o) => o.defaultSelected && o.value !== "") || Boolean(el.options[0]?.value) : el.type === "radio" || el.type === "checkbox" ? false : el.defaultValue !== "";
+  return { name: clip(el.name, 80), label, type, required: (el.required || el.getAttribute("aria-required") === "true") && !filled, ...(options?.length ? { options } : {}), ...(sensitive ? { sensitive: true } : {}) };
 }
 
 const TABLES = "table,[role=table],[role=grid],[role=treegrid]";
@@ -66,6 +68,8 @@ function formShape(form: HTMLFormElement, index: number, doc: Document): FormSha
   };
 }
 
+/** The tables a page is about: not the ones its navigation is laid out with, which every page repeats. */
+const tablesOf = (doc: Document) => q(doc, TABLES).filter((t) => isVisible(t) && !t.closest("nav,aside,[role=navigation]"));
 const rowsOf = (table: Element) => q(table, "tr,[role=row]").filter((r) => r.closest(TABLES) === table);
 const cellsOf = (row: Element) => [...row.querySelectorAll("th,td,[role=columnheader],[role=rowheader],[role=gridcell],[role=cell]")].filter((c) => c.closest("tr,[role=row]") === row);
 
@@ -109,11 +113,12 @@ function tableShape(table: Element, index: number, doc: Document): TableShape | 
 export function snapshot(doc: Document): PageSnapshot {
   const main = doc.querySelector("main,[role=main],#content") ?? doc.body, { path, params } = templateOf(doc.location.pathname, known);
   const formList = forms(doc).map((f, i) => formShape(f, i, doc)).filter((f) => f.fields.length).slice(0, 20);
-  const tables = q(doc, TABLES).filter(isVisible).map((t, i) => tableShape(t, i, doc)).filter((t): t is TableShape => t !== null).slice(0, 10);
+  const tables = tablesOf(doc).map((t, i) => tableShape(t, i, doc)).filter((t): t is TableShape => t !== null).slice(0, 10);
   const navigation = new Map<string, string>();
   for (const a of q<HTMLAnchorElement>(doc, "nav a[href],[role=navigation] a[href],header a[href],aside a[href]")) {
     const p = pathOf(a.getAttribute("href")!, doc), name = accessibleName(a);
-    if (p && name && navigation.size < 60 && !navigation.has(templateOf(p, known).path)) navigation.set(templateOf(p, known).path, name);
+    // A link to one record (a "recent" list) is named after it: data, not structure.
+    if (p && name && navigation.size < 60 && !templateOf(p, known).values.length && !navigation.has(templateOf(p, known).path)) navigation.set(templateOf(p, known).path, name);
   }
   const controls = q(main, "button,[role=button],[role=tab],[role=menuitem],[role=switch]").filter((b) => !b.closest("form") && isVisible(b)).slice(0, 60)
     .map((b) => ({ name: accessibleName(b), role: b.getAttribute("role") ?? "button" })).filter((c, i, all) => c.name && all.findIndex((x) => x.name === c.name) === i);
@@ -128,7 +133,7 @@ export function snapshot(doc: Document): PageSnapshot {
 
 /** The rows a person sees in one table, as text by column. */
 export function readTable(doc: Document, key: string, limit = 200): Array<Record<string, string>> | null {
-  const table = q(doc, TABLES).filter(isVisible).find((t, i) => keyOf(t, i, "table") === key), grid = table && gridOf(table);
+  const table = tablesOf(doc).find((t, i) => keyOf(t, i, "table") === key), grid = table && gridOf(table);
   if (!grid) return null;
   return grid.rows.slice(0, limit).map((r) => {
     const cells = cellsOf(r), id = rowLink(r, doc)?.id;
